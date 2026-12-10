@@ -142,7 +142,12 @@ export default function Page() {
         : allFiles;
 
     if (!loading && !isLoggedIn) {
-        return <div>Co ty gosciu</div>;
+        return (
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 text-white">
+                <p>Musisz się zalogować, żeby zobaczyć dysk.</p>
+                <a href="/auth/login" className="rounded-full bg-sky-500 hover:bg-sky-400 px-6 py-3">Zaloguj się</a>
+            </div>
+        );
     }
 
     

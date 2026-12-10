@@ -1,16 +1,13 @@
-from fastembed import TextEmbedding
 import httpx
 import uuid
-import io
 import pymupdf
 import base64
 import re
-from llm import get_image_description
+from llm import get_image_description, embed_documents, embed_query
 from office import OFFICE_TYPES, extract_pages
 
 from qdrant_client.models import  PointStruct
 
-model = TextEmbedding(model_name="google/embeddinggemma-300m",threads=1,cache_dir="./fastembed_cache")
 def get_file_pdf(url):
     r = httpx.get(url,timeout=60)
     r.raise_for_status()
@@ -68,12 +65,11 @@ def get_file_text(url):
 def chunks_to_points(chunks, file_id):
     if not chunks:
         return []
-    docs = [f"title: none | text: {c['text']}" for c in chunks]
-    vectors = model.embed(docs, batch_size=8)
+    vectors = embed_documents([c["text"] for c in chunks])
     return [
         PointStruct(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{file_id}:{n}")),
-            vector=vector.tolist(),
+            vector=vector,
             payload=chunk
         )
         for n, (chunk, vector) in enumerate(zip(chunks, vectors))
@@ -96,15 +92,14 @@ def file_embedding_image(url,id,content_type):
     print("zaczynam text gemini: ")
 
     text = get_image_description(file_base64,content_type)
-    doc = f"title: none | text: {text}"
     print("mamy juz text z gemini: ",text)
-    vector = list(model.embed([doc]))[0]
+    vector = embed_documents([text])[0]
     points =[]
     
     payload = {"text":text,"page":0,"source":id}
     points.append(PointStruct(
         id=id,
-        vector=vector.tolist(),
+        vector=vector,
         payload=payload
     ))
     return points
@@ -126,8 +121,7 @@ def file_embedding_office(url,id,content_type):
     ]
     return chunks_to_points(chunks,id)
 def vectorize_query(query):
-    text = f"task: search result | query: {query}"
-    return list(model.embed([text]))[0].tolist()
+    return embed_query(query)
 
     
 

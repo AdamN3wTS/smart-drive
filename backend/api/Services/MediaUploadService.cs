@@ -16,6 +16,8 @@ public class MediaUploadService : IMediaUploadService
     private readonly IR2Client _r2Client;
     private readonly IUserDbService _userDbService;
     private const string Bucket ="smart-drive";
+    private const long MaxFileSize = 20 * 1024 * 1024;
+    private const int MaxFilesPerUser = 100;
     private string[] AllowedMedia = new[] { "image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain", "text/markdown", "text/csv", "application/json",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -33,10 +35,18 @@ public class MediaUploadService : IMediaUploadService
         {
             return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,"Można dodawać tylko zdjęcia (JPG, PNG, WEBP), PDF, dokumenty (DOCX, XLSX, PPTX, ODT) i pliki tekstowe (TXT, MD, CSV, JSON)");
         }
+        if (dto.ContentLength <= 0 || dto.ContentLength > MaxFileSize)
+        {
+            return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,"Plik może mieć maksymalnie 20 MB");
+        }
         var user = await _userDbService.GetUserByIdAsync(UserId,ct);
+        var files = await _fileDbService.GetFilesForUserAsync(UserId,ct);
+        if (files.Count >= MaxFilesPerUser)
+        {
+            return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,$"Możesz mieć maksymalnie {MaxFilesPerUser} plików");
+        }
         if (user?.Role == Models.Enums.RoleEnum.Trial)
         {
-            var files = await _fileDbService.GetFilesForUserAsync(UserId,ct);
             if (files.Count >= TrialService.FileLimit)
             {
                 return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,$"Trial account: you can add up to {TrialService.MaxOwnFiles} files");
@@ -70,12 +80,16 @@ public class MediaUploadService : IMediaUploadService
         return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(new UploadFileResponseDto(){Url=url,FileId=fileId},true,"success");
     }
 
-    public async Task<ResponseDto<FileEntity?>> UploadDone(Guid FileId, CancellationToken ct)
+    public async Task<ResponseDto<FileEntity?>> UploadDone(Guid FileId,Guid UserId,CancellationToken ct)
     {
         var file = await _fileDbService.GetFileByIdAsync(FileId,ct);
-        if (file == null)
+        if (file == null || file.UserId != UserId)
         {
-            throw new Exception();
+            return ResponseHelper.GenerateResponse<FileEntity?>(null,false,"File not found");
+        }
+        if (file.Status == Models.Enums.FileStatus.added)
+        {
+            return ResponseHelper.GenerateResponse<FileEntity?>(null,false,"File already added");
         }
         var result = await _r2Client.ListObjectsAsync(Bucket, prefix: file.Key);
         var obj = result.Data.FirstOrDefault(o => o.Key == file.Key);

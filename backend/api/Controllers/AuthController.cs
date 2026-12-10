@@ -26,6 +26,7 @@ namespace api.Controllers
             _authService=authService;
         }
         [HttpPost("register")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Register([FromBody] RegisterUserDto dto,CancellationToken ct)
         {
             if(ModelState.IsValid)
@@ -35,14 +36,7 @@ namespace api.Controllers
 
                         return BadRequest(serviceResult);
                 }
-                Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain, new CookieOptions
-                {
-                   Expires=serviceResult.Data.refreshTokenExpAt,
-                   SameSite=SameSiteMode.Lax,
-                   HttpOnly=true,
-                   Secure=false
-
-                });
+                Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain,AuthCookie.Options(serviceResult.Data.refreshTokenExpAt));
                 var response = ResponseHelper.GenerateResponse<RegisterResponseDto>(new RegisterResponseDto(){accessToken=serviceResult.Data.accessToken},true,"Register success");
                 return Ok(response);
 
@@ -60,18 +54,13 @@ namespace api.Controllers
             {
                 return BadRequest(serviceResult);
             }
-            Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain, new CookieOptions
-            {
-                Expires=serviceResult.Data.refreshTokenExpAt,
-                SameSite=SameSiteMode.Lax,
-                HttpOnly=true,
-                Secure=false
-            });
+            Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain,AuthCookie.Options(serviceResult.Data.refreshTokenExpAt));
             var response = ResponseHelper.GenerateResponse<LoginResponseDto>(new LoginResponseDto(){accessToken=serviceResult.Data.accessToken},true,"success");
             return Ok(response);
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto dto,CancellationToken ct)
         {
             if(ModelState.IsValid)
@@ -81,14 +70,7 @@ namespace api.Controllers
 
                         return BadRequest(serviceResult);
                 }
-                Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain, new CookieOptions
-                {
-                   Expires=serviceResult.Data.refreshTokenExpAt,
-                   SameSite=SameSiteMode.Lax,
-                   HttpOnly=true,
-                   Secure=false
-
-                });
+                Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain,AuthCookie.Options(serviceResult.Data.refreshTokenExpAt));
                 var response = ResponseHelper.GenerateResponse<LoginResponseDto>(new LoginResponseDto(){accessToken=serviceResult.Data.accessToken},true,"Login success");
                 return Ok(response);
 
@@ -130,24 +112,12 @@ namespace api.Controllers
                 return BadRequest(badResponse);
             }
             var serviceResult = await _authService.Refresh(token,ct);
-            Response.Cookies.Delete("refreshToken",new CookieOptions
-            {
-                HttpOnly=true,
-                Secure=false,
-                SameSite=SameSiteMode.Lax
-            });
+            Response.Cookies.Delete("refreshToken",AuthCookie.Options());
             if (serviceResult.Success == false)
             {
                 return Unauthorized(serviceResult);
             }
-            Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain, new CookieOptions
-                {
-                   Expires=serviceResult.Data.refreshTokenExpAt,
-                   SameSite=SameSiteMode.Lax,
-                   HttpOnly=true,
-                   Secure=false
-
-                });
+            Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain,AuthCookie.Options(serviceResult.Data.refreshTokenExpAt));
             var response = ResponseHelper.GenerateResponse<LoginResponseDto>(new LoginResponseDto(){accessToken=serviceResult.Data.accessToken},true,"Login success");
             return Ok(response);
         }

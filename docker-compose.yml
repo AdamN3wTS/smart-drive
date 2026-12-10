@@ -1,0 +1,27 @@
+services:
+  ai:
+    build: ./ai
+    env_file: ./ai/.env
+    restart: unless-stopped
+
+  api:
+    build: ./backend/api
+    env_file: ./backend/api/.env
+    environment:
+      AI_URL: http://ai:8000
+    ports:
+      - "5070:8080"
+    depends_on:
+      - ai
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5070}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped

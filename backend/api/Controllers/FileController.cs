@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace api.Controllers
 {
@@ -47,7 +48,7 @@ namespace api.Controllers
             {
                 return NotFound("Not logged");
             }
-            var serviceResult = await _uploadService.UploadDone(fileId,ct);
+            var serviceResult = await _uploadService.UploadDone(fileId,Guid.Parse(userId),ct);
             if (serviceResult.Success == true)
             {
                 _aiQueue.Add(new AiJob(serviceResult.Data!.FileUrl!,fileId.ToString(),serviceResult.Data.ContentType!,userId));
@@ -56,6 +57,7 @@ namespace api.Controllers
         }
         [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
         [HttpGet("search")]
+        [EnableRateLimiting("search")]
         public async Task<IActionResult> UploadFileDone([FromQuery] string queryParam,CancellationToken ct)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
