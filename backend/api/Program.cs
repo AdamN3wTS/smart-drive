@@ -66,7 +66,10 @@ builder.Services.AddScoped<IMediaUploadService,MediaUploadService>();
 builder.Services.AddScoped<IFileDbService,FileDbService>();
 builder.Services.AddScoped<IFileService,FileService>();
 
-builder.Services.AddHttpClient<IAiService,AiService>();
+// AI potrzebuje więcej czasu na duże pliki niż domyślne 100 sekund
+builder.Services.AddHttpClient<IAiService,AiService>(c => c.Timeout = TimeSpan.FromMinutes(5));
+builder.Services.AddSingleton<AiQueue>();
+builder.Services.AddHostedService<AiWorker>();
 
 builder.Services.AddSwaggerGen(c =>
 {

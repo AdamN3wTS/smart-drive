@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using api.Dtos;
 using api.IServices;
+using api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -15,12 +16,14 @@ namespace api.Controllers
         private readonly IMediaUploadService _uploadService;
         private readonly IAiService _aiService;
         private readonly IFileService _fileService;
+        private readonly AiQueue _aiQueue;
 
-        public FileController(IMediaUploadService mediaUploadService,IAiService aiService,IFileService fileService)
+        public FileController(IMediaUploadService mediaUploadService,IAiService aiService,IFileService fileService,AiQueue aiQueue)
         {
             _uploadService=mediaUploadService;
             _aiService=aiService;
             _fileService=fileService;
+            _aiQueue=aiQueue;
         }
         [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
         [HttpPost("upload")]
@@ -47,7 +50,8 @@ namespace api.Controllers
             var serviceResult = await _uploadService.UploadDone(fileId,ct);
             if (serviceResult.Success == true)
             {
-                await _aiService.AddFile(serviceResult.Data.FileUrl,fileId.ToString(),serviceResult.Data.ContentType,userId);
+                // nie czekamy na AI, zrobi to AiWorker w tle
+                _aiQueue.Add(new AiJob(serviceResult.Data!.FileUrl!,fileId.ToString(),serviceResult.Data.ContentType!,userId));
             }
             return Ok(serviceResult);
         }

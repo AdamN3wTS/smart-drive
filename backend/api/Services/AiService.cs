@@ -27,10 +27,7 @@ namespace api.Services
 				};
 				var queryString = await new FormUrlEncodedContent(queryParams).ReadAsStringAsync();
 				var response = await _httpClient.PostAsync($"{_url}/add?{queryString}",null);
-				if (!response.IsSuccessStatusCode)
-				{
-					_logger.LogWarning($"cos poszlo nie tak :/// stautsCode: {response.StatusCode}");
-				}
+				response.EnsureSuccessStatusCode();
 				_logger.LogWarning($"SUPER UDALO SIE DODALISMY TO :D statusCode: {response.StatusCode}");
 			}
 			catch(Exception ex)
