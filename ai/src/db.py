@@ -6,17 +6,24 @@ load_dotenv()
 QDRANT_APIKEY=os.getenv("QDRANT_APIKEY")
 QDRANT_URL=os.getenv("QDRANT_URL")
 client = QdrantClient(url=QDRANT_URL,api_key=QDRANT_APIKEY)
+def collection_name(user_id):
+    return f"{user_id}_gemini"
+
 def init_collection(col):
     if not client.collection_exists(col):
         client.create_collection(collection_name=col,
                                 vectors_config=VectorParams(size=768,distance=Distance.COSINE))
 
 def add_db(points,collection):
-    init_collection(collection)
-    client.upsert(collection_name=collection,points=points)
+    name = collection_name(collection)
+    init_collection(name)
+    client.upsert(collection_name=name,points=points)
 def search(query_vecotor,collection,limit=3):
+    name = collection_name(collection)
+    if not client.collection_exists(name):
+        return []
     response = client.query_points(
-        collection_name=collection,
+        collection_name=name,
         query=query_vecotor,
         limit=limit
     )

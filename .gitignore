@@ -1,10 +1,25 @@
+# secrets
 *.env
 *.env.test
+.env*
+!.env.example
 appsettings.json
 appsettings.Development.json
-*/bin
-*/obj
-/.next
-/node_modules
+
+# .NET
+**/bin/
+**/obj/
+
+# Node
+node_modules/
+.next/
+
+# Python
+.venv/
+__pycache__/
+fastembed_cache/
+
+# editors and OS
+.vscode/
+.DS_Store
 *.tfy
-*/.vscode

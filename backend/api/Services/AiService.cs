@@ -13,6 +13,7 @@ namespace api.Services
 			_httpClient=httpClient;
 			_url = Environment.GetEnvironmentVariable("AI_URL")!;
 			_logger=logger;
+			_httpClient.DefaultRequestHeaders.Add("X-API-Key",Environment.GetEnvironmentVariable("AI_API_KEY") ?? "");
 		}
 		public async Task AddFile(string url,string id,string contentType,string userId)
 		{

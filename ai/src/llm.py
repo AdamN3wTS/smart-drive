@@ -4,6 +4,27 @@ from dotenv import load_dotenv
 load_dotenv()
 client = genai.Client()
 
+EMBEDDING_MODEL = "gemini-embedding-001"
+EMBEDDING_SIZE = 768
+BATCH_SIZE = 100
+
+def _embed(texts, task_type):
+    vectors = []
+    for i in range(0, len(texts), BATCH_SIZE):
+        response = client.models.embed_content(
+            model=EMBEDDING_MODEL,
+            contents=texts[i:i + BATCH_SIZE],
+            config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=EMBEDDING_SIZE)
+        )
+        vectors.extend(e.values for e in response.embeddings)
+    return vectors
+
+def embed_documents(texts):
+    return _embed(texts, "RETRIEVAL_DOCUMENT")
+
+def embed_query(text):
+    return _embed([text], "RETRIEVAL_QUERY")[0]
+
 def get_image_description(base64:str,media_type:str,len="PL/pl"):
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",

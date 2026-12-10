@@ -15,29 +15,20 @@ using api.IServices;
 using api.Services;
 using Cloudflare.NET.Core;
 using Cloudflare.NET.R2;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 
 DotNetEnv.Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
-Console.WriteLine($"CWD: {Directory.GetCurrentDirectory()}");
-Console.WriteLine($".env exists: {File.Exists(".env")}");
-Console.WriteLine($"ENV R2__AccessKeyId: {Environment.GetEnvironmentVariable("R2__AccessKeyId") is not null}");
-Console.WriteLine($"CFG R2:AccessKeyId: {builder.Configuration["R2:AccessKeyId"] is not null}");
 builder.Services.AddCloudflareApiClient(builder.Configuration);
 builder.Services.AddCloudflareR2Client(builder.Configuration);
-var connectionString = Environment.GetEnvironmentVariable("CONNECTION_STRINGTEST");
-
-if (connectionString == null)
-{
-    throw new NullReferenceException("ConnectionString==null");
-}
-Console.WriteLine("1");
+var connectionString = SafeEnvironment.GetSafeEnvironment(
+    builder.Environment.IsDevelopment() ? "CONNECTION_STRINGTEST" : "CONNECTION_STRING");
 builder.Services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-Console.WriteLine("2");
 
 builder.Services.AddAuthentication().AddJwtBearer(o =>
 {
@@ -77,6 +68,12 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("trial", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }));
+    o.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("search", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddSwaggerGen(c =>
@@ -97,12 +94,28 @@ builder.Services.AddSwaggerGen(c =>
 
 
 var app = builder.Build();
-app.UseSwagger();
-app.UseSwaggerUI();
+AuthCookie.Secure = !app.Environment.IsDevelopment();
+
+if (Environment.GetEnvironmentVariable("TRUST_PROXY") == "true")
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+var corsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http://localhost:3000")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
 app.UseRouting();
 app.UseCors(builder => builder
-    .WithOrigins("http://localhost:3000")
+    .WithOrigins(corsOrigins)
     .AllowAnyMethod()
     .AllowAnyHeader()
     .AllowCredentials());
