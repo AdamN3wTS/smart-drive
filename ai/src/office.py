@@ -1,4 +1,3 @@
-"""Wyciąganie tekstu z plików biurowych. Każdy z nich to ZIP z plikami XML w środku."""
 import io
 import re
 import zipfile
@@ -10,11 +9,9 @@ PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentatio
 ODT = "application/vnd.oasis.opendocument.text"
 OFFICE_TYPES = (DOCX, XLSX, PPTX, ODT)
 
-# zabezpieczenie przed małym ZIP-em, który po rozpakowaniu zajmuje gigabajty
 MAX_XML_SIZE = 50 * 1024 * 1024
 
 def _name(element):
-    # "{http://...}p" -> "p"
     return element.tag.rsplit("}", 1)[-1]
 
 def _read_xml(archive, path):
@@ -23,12 +20,10 @@ def _read_xml(archive, path):
     return ET.fromstring(archive.read(path))
 
 def _numbered(archive, pattern):
-    # slide2 ma być przed slide10, więc sortujemy po numerze
     found = [(int(m.group(1)), n) for n in archive.namelist() if (m := re.fullmatch(pattern, n))]
     return [n for _, n in sorted(found)]
 
 def _paragraphs(root):
-    """Tekst z akapitów w DOCX i PPTX."""
     lines = []
     for p in root.iter():
         if _name(p) != "p":
@@ -45,7 +40,6 @@ def _paragraphs(root):
     return "\n".join(lines)
 
 def _sheets(archive):
-    # Excel trzyma teksty w osobnym pliku, a w komórkach tylko ich numery
     shared = []
     if "xl/sharedStrings.xml" in archive.namelist():
         for item in _read_xml(archive, "xl/sharedStrings.xml"):
@@ -72,7 +66,6 @@ def _sheets(archive):
     return pages
 
 def extract_pages(data, content_type):
-    """Zwraca listę tekstów: jeden na slajd lub arkusz, a dla dokumentów jeden na cały plik."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         if content_type == DOCX:
             return [_paragraphs(_read_xml(archive, "word/document.xml"))]

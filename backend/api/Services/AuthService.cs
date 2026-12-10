@@ -6,6 +6,8 @@ using api.Helpers;
 using api.IDbService;
 using api.IDbServices;
 using api.Models;
+using api.Models.Enums;
+using api.Services;
 using Npgsql.Internal;
 
 namespace api.DbServices;
@@ -132,7 +134,9 @@ public class AuthService : IAuthService
             {
                 Id=user.Id,
                 Name=user.Name,
-                Email=user.Email
+                Email=user.Email,
+                IsTrial=user.Role==RoleEnum.Trial,
+                FileLimit=user.Role==RoleEnum.Trial ? TrialService.FileLimit : null
             };
             return ResponseHelper.GenerateResponse<UserDto?>(userDto,true,"Succcess");
         }

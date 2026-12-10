@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using api.Data;
 using api.Helpers;
 using Microsoft.IdentityModel.Tokens;
@@ -66,10 +67,17 @@ builder.Services.AddScoped<IMediaUploadService,MediaUploadService>();
 builder.Services.AddScoped<IFileDbService,FileDbService>();
 builder.Services.AddScoped<IFileService,FileService>();
 
-// AI potrzebuje więcej czasu na duże pliki niż domyślne 100 sekund
 builder.Services.AddHttpClient<IAiService,AiService>(c => c.Timeout = TimeSpan.FromMinutes(5));
 builder.Services.AddSingleton<AiQueue>();
 builder.Services.AddHostedService<AiWorker>();
+builder.Services.AddScoped<TrialService>();
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("trial", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }));
+});
 
 builder.Services.AddSwaggerGen(c =>
 {
@@ -93,12 +101,12 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseRouting();
-// app.UseHttpsRedirection();
 app.UseCors(builder => builder
     .WithOrigins("http://localhost:3000")
     .AllowAnyMethod()
     .AllowAnyHeader()
     .AllowCredentials());
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

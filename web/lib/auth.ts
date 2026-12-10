@@ -14,6 +14,13 @@ export async function login(name:string,password:string){
     })
     return safeJson(req);
 }
+export async function startTrial(){
+    const req = await fetch(`${url}/auth/trial`,{
+        method:'POST',
+        credentials:"include",
+    })
+    return safeJson(req);
+}
 export async function register(name:string,email:string,password:string,confirmPassword:string) {
     if(!url) return null;
     const req = await fetch(`${url}/auth/register`,{
@@ -31,7 +38,8 @@ export async function logout(token:string){
     const req = await fetch(`${url}/auth/logout`,{
         method:'POST',
         headers:{
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
         },
         credentials:"include",
     })

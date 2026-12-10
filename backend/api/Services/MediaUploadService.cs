@@ -2,6 +2,7 @@ using System;
 using Amazon.Util.Internal;
 using api.Dtos;
 using api.Helpers;
+using api.IDbService;
 using api.IDbServices;
 using api.IServices;
 using api.Models;
@@ -13,14 +14,16 @@ public class MediaUploadService : IMediaUploadService
 {
     private readonly IFileDbService _fileDbService;
     private readonly IR2Client _r2Client;
+    private readonly IUserDbService _userDbService;
     private const string Bucket ="smart-drive";
     private string[] AllowedMedia = new[] { "image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain", "text/markdown", "text/csv", "application/json",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "application/vnd.oasis.opendocument.text" };
-    public MediaUploadService(IR2Client r2Client,IFileDbService fileDbService)
+    public MediaUploadService(IR2Client r2Client,IFileDbService fileDbService,IUserDbService userDbService)
     {
+        _userDbService=userDbService;
         _fileDbService=fileDbService;
         _r2Client=r2Client;
     }
@@ -29,6 +32,19 @@ public class MediaUploadService : IMediaUploadService
         if (!AllowedMedia.Contains(dto.ContentType))
         {
             return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,"Można dodawać tylko zdjęcia (JPG, PNG, WEBP), PDF, dokumenty (DOCX, XLSX, PPTX, ODT) i pliki tekstowe (TXT, MD, CSV, JSON)");
+        }
+        var user = await _userDbService.GetUserByIdAsync(UserId,ct);
+        if (user?.Role == Models.Enums.RoleEnum.Trial)
+        {
+            var files = await _fileDbService.GetFilesForUserAsync(UserId,ct);
+            if (files.Count >= TrialService.FileLimit)
+            {
+                return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,$"Trial account: you can add up to {TrialService.MaxOwnFiles} files");
+            }
+            if (dto.ContentLength > TrialService.MaxFileSize)
+            {
+                return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,"Trial account: a file can be up to 5 MB");
+            }
         }
         var extenstion = dto.ContentType.Split('/')[1];
         var fileId = Guid.NewGuid();

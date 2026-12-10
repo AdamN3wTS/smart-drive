@@ -8,7 +8,7 @@ type AuthContextType = {
     token: string | null,
     loading: boolean,
     isLoggedIn: boolean,
-    loginContext: (token:string,user:User) =>void,
+    loginContext: (token:string,user:User,redirectTo?:string) =>void,
     logout: ()=>void,
     getValidToken: () => Promise<string | null>,
     refreshUser: () => Promise<void>;
@@ -99,13 +99,13 @@ const refreshUser = async () => {
     }
     const router = useRouter();
 
-const loginContext = (newToken: string, newUser?: User) => {
+const loginContext = (newToken: string, newUser?: User, redirectTo: string = "/") => {
     if (newToken) {
         setToken(newToken);
         tokenRef.current = newToken;
     }
     if (newUser) setUser(newUser);
-    router.push("/");
+    router.push(redirectTo);
 };
 
     useEffect(() => {

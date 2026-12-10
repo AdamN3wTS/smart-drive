@@ -50,7 +50,6 @@ namespace api.Controllers
             var serviceResult = await _uploadService.UploadDone(fileId,ct);
             if (serviceResult.Success == true)
             {
-                // nie czekamy na AI, zrobi to AiWorker w tle
                 _aiQueue.Add(new AiJob(serviceResult.Data!.FileUrl!,fileId.ToString(),serviceResult.Data.ContentType!,userId));
             }
             return Ok(serviceResult);
