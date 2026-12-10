@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5070"}/api/:path*`,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

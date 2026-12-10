@@ -1,6 +1,6 @@
 import { safeJson } from "./fetchHelper";
 
-const url = `${process.env.NEXT_PUBLIC_API_URL}/api`;
+const url = "/api";
 export async function files(token:string){
     if(!url) return null;
         const req = await fetch(`${url}/files/me`,{

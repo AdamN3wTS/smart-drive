@@ -1,6 +1,6 @@
 import { safeJson } from "./fetchHelper";
 
-const url = `${process.env.NEXT_PUBLIC_API_URL}/api`;
+const url = "/api";
 
 export async function login(name:string,password:string){
     if(!url) return null;
