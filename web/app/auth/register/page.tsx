@@ -1,43 +1,59 @@
 "use client"
 
+import AuthCard, { AuthInput } from "@/components/auth/authCard";
 import { useAuthContext } from "@/context/AuthContext"
-import { useState } from "react"
 import { register as registerApi, me as meApi } from "@/lib/auth"
-import { redirect, useRouter } from "next/navigation";
-export default function Page(){
-    const [name,setName] = useState("")
-    const [email,SetEmail] = useState("")
-    const [password,setPassword] = useState("")
-    const [confirmPassword,setConfirmPassword] = useState("")
-    const {loginContext} = useAuthContext();
-    const buttonHandler = async () =>{
-        if (name != "" && password != ""){
-            const apiResponse = await registerApi(name,email,password,confirmPassword);
-            const meResponse = await meApi(apiResponse.data.accessToken!);
-            loginContext(apiResponse.data.accessToken!,meResponse.data);
-            redirect("/")
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react"
+
+export default function Page() {
+    const [name, setName] = useState("")
+    const [email, setEmail] = useState("")
+    const [password, setPassword] = useState("")
+    const [confirmPassword, setConfirmPassword] = useState("")
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState("")
+    const { loginContext } = useAuthContext();
+    const queryClient = useQueryClient();
+
+    const handleSubmit = async () => {
+        if (password !== confirmPassword) {
+            setError("Passwords do not match");
+            return;
         }
-        return
-    
+        setLoading(true);
+        setError("");
+        try {
+            const res = await registerApi(name, email, password, confirmPassword);
+            if (!res.success) {
+                setError("Could not create the account. This email may already be taken.");
+                return;
+            }
+            const token = res.data.accessToken;
+            const meRes = await meApi(token);
+            queryClient.clear();
+            loginContext(token, meRes.data, "/drive");
+        } catch {
+            setError("Cannot connect to the server. Try again.");
+        } finally {
+            setLoading(false);
+        }
     }
-    return(<div className="min-h-screen min-w-screen border-4 flex flex-col justify-center items-center border-amber-400">
-        <div className="w-full h-full items-center justify-center flex flex-col gap-6">
-            
-            <div >
-                <input  className={`outline-none focus:outline-none focus:ring-0 focus:border-violet-600 focus:bg-neutral-50 rounded-full w-60 border-2 px-4 py-2 text-md border-violet-400`} placeholder={"Login"} value={name} onChange={(e)=>setName(e.target.value)} type="text" />
-            </div>
-            <div >
-                <input  className={`outline-none focus:outline-none focus:ring-0 focus:border-violet-600 focus:bg-neutral-50 rounded-full w-60 border-2 px-4 py-2 text-md border-violet-400`} placeholder={"Email"} value={email} onChange={(e)=>SetEmail(e.target.value)} type="email" />
-            </div>
-            <div>
-                <input className={`outline-none focus:outline-none focus:ring-0 focus:border-violet-600 focus:bg-neutral-50 rounded-full w-60 border-2 px-4 py-2 text-md border-violet-400`} placeholder={"Password"} value={password} onChange={(e)=>setPassword(e.target.value)} type="password" />
-            </div>
-            <div>
-                <input className={`outline-none focus:outline-none focus:ring-0 focus:border-violet-600 focus:bg-neutral-50 rounded-full w-60 border-2 px-4 py-2 text-md border-violet-400`} placeholder={"Confirm Password"} value={confirmPassword} onChange={(e)=>setConfirmPassword(e.target.value)} type="password" />
-            </div>
-            <div className="py-4">
-                <button onClick={buttonHandler} className="w-40 h-12 rounded-full border-2 border-violet-400 cursor-pointer hover:bg-violet-400 hover:text-white transition-all">Register</button>
-            </div>
-        </div>
-    </div>)
+
+    return (
+        <AuthCard
+            title="Sign up"
+            submitLabel="Create account"
+            loading={loading}
+            error={error}
+            onSubmit={handleSubmit}
+            footerText="Already have an account?"
+            footerLink={{ href: "/auth/login", label: "Log in" }}
+        >
+            <AuthInput placeholder="Username" autoComplete="username" type="text" value={name} onChange={(e) => setName(e.target.value)} />
+            <AuthInput placeholder="Email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <AuthInput placeholder="Password" autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <AuthInput placeholder="Confirm password" autoComplete="new-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+        </AuthCard>
+    )
 }
