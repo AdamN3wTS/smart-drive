@@ -28,17 +28,18 @@ export  async function uploadMedia(token:string,name:string,length:number,conten
     console.log('upload',req);
     return safeJson(req);
 }
-export  async function uploadDone(fileUrl:string,addedById:string){    
+export  async function uploadDone(fileId:string,token:string){    
     if(!url) return null;
-    const req = await fetch(`${url}/files/upload-done`,{
+    const req = await fetch(`${url}/files/upload-done/${fileId}`,{
         method:'POST',
         headers:{
             "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
         },
-        body:JSON.stringify({AddedById:addedById,FileUrl:fileUrl})
+        
         
     })
-    return safeJson(req);
+    return req;
 }
 export  async function uploadURL(file:File,url2:string,type:string,length:number){    
     console.log(url2);
@@ -50,6 +51,18 @@ export  async function uploadURL(file:File,url2:string,type:string,length:number
         body:file
         
     })
-    console.log('req',req);
-    return safeJson(req);
+    
+    return req;
+}
+
+export async function searchFiles(token:string,query:string){
+    const req = await fetch(`${url}/files/search?queryParam=${encodeURIComponent(query)}`,{
+        method:'GET',
+        headers:{
+            "Authorization": `Bearer ${token}`
+        },
+    })
+    if(!req.ok) throw new Error("Błąd wyszukiwania");
+    const results: { source:string, score:number }[] = await req.json();
+    return results;
 }

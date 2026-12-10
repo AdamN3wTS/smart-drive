@@ -27,6 +27,8 @@ def search(query:str,col:str):
 @app.post("/add")
 def add(file_url:str,file_id:str,col:str,content_type:str):
     points = file_embedding(file_url,file_id,content_type)
-    add_db(points=points,collection=col)
+    # np. zeskanowany PDF bez tekstu albo pusty plik
+    if points:
+        add_db(points=points,collection=col)
     return {"status":"ok"}
 

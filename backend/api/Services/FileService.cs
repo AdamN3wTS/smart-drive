@@ -19,7 +19,8 @@ public class FileService : IFileService
     public async Task<ResponseDto<List<FileDto>>> GetFilesForUser(Guid UserId,CancellationToken ct)
     {
         var service = await _fileDbService.GetFilesForUserAsync(UserId,ct);
-        var listDto = service.Select(p=>new FileDto{Id=p.Id,ContentType=p.ContentType,Name=p.FileName,Url=p.FileUrl}).ToList();
+        var urlENV = Environment.GetEnvironmentVariable("URL");
+        var listDto = service.Select(p=>new FileDto{Id=p.Id,ContentType=p.ContentType,Name=p.FileName,Url=urlENV+p.Key}).ToList();
         var responseDto = ResponseHelper.GenerateResponse<List<FileDto>>(listDto,true,"success");
         return responseDto;
     }

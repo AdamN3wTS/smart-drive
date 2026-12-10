@@ -14,7 +14,11 @@ public class MediaUploadService : IMediaUploadService
     private readonly IFileDbService _fileDbService;
     private readonly IR2Client _r2Client;
     private const string Bucket ="smart-drive";
-    private string[] AllowedMedia = new[] { "image/jpeg", "image/png", "image/webp", "video/mp4" };
+    private string[] AllowedMedia = new[] { "image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain", "text/markdown", "text/csv", "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text" };
     public MediaUploadService(IR2Client r2Client,IFileDbService fileDbService)
     {
         _fileDbService=fileDbService;
@@ -22,6 +26,10 @@ public class MediaUploadService : IMediaUploadService
     }
     public async Task<ResponseDto<UploadFileResponseDto?>> GenerateUrl(UploadFileDto dto,Guid UserId,CancellationToken ct)
     {
+        if (!AllowedMedia.Contains(dto.ContentType))
+        {
+            return ResponseHelper.GenerateResponse<UploadFileResponseDto?>(null,false,"Można dodawać tylko zdjęcia (JPG, PNG, WEBP), PDF, dokumenty (DOCX, XLSX, PPTX, ODT) i pliki tekstowe (TXT, MD, CSV, JSON)");
+        }
         var extenstion = dto.ContentType.Split('/')[1];
         var fileId = Guid.NewGuid();
         var key = $"users/{UserId}/{fileId}.{extenstion}";
@@ -70,6 +78,7 @@ public class MediaUploadService : IMediaUploadService
         ExpiresAfter: TimeSpan.FromMinutes(15)
         ));
         file.FileUrl=downloadUrl;
+        var fileE = await _fileDbService.UpdateFileAsync(file,ct);
         return ResponseHelper.GenerateResponse<FileEntity?>(file,true,"success");
     }
 }
