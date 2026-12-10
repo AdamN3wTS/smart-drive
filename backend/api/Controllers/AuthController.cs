@@ -5,6 +5,8 @@ using System.Security.Claims;
 using api.Dtos;
 using api.Helpers;
 using api.IDbServices;
+using api.Services;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -49,6 +51,26 @@ namespace api.Controllers
 
         }
         
+        [HttpPost("trial")]
+        [EnableRateLimiting("trial")]
+        public async Task<IActionResult> Trial([FromServices] TrialService trialService,CancellationToken ct)
+        {
+            var serviceResult = await trialService.CreateTrialUser(ct);
+            if (serviceResult.Success == false)
+            {
+                return BadRequest(serviceResult);
+            }
+            Response.Cookies.Append("refreshToken",serviceResult.Data!.refreshTokenPlain, new CookieOptions
+            {
+                Expires=serviceResult.Data.refreshTokenExpAt,
+                SameSite=SameSiteMode.Lax,
+                HttpOnly=true,
+                Secure=false
+            });
+            var response = ResponseHelper.GenerateResponse<LoginResponseDto>(new LoginResponseDto(){accessToken=serviceResult.Data.accessToken},true,"success");
+            return Ok(response);
+        }
+
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto dto,CancellationToken ct)
         {

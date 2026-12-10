@@ -2,7 +2,6 @@ using api.IServices;
 
 namespace api.Services;
 
-// działa w tle przez cały czas życia aplikacji i wysyła pliki do AI po jednym
 public class AiWorker : BackgroundService
 {
     private const int MaxAttempts = 3;
@@ -25,7 +24,6 @@ public class AiWorker : BackgroundService
             {
                 try
                 {
-                    // worker żyje cały czas, więc dla każdego zadania bierze świeży serwis
                     using var scope = _scopeFactory.CreateScope();
                     var aiService = scope.ServiceProvider.GetRequiredService<IAiService>();
                     await aiService.AddFile(job.FileUrl,job.FileId,job.ContentType,job.UserId);

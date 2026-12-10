@@ -24,9 +24,7 @@ def get_file_image(url):
     return image_b64
 
 def clean_pdf_text(text):
-    # skleja słowa przeniesione do nowej linii: "progra-\nmowanie" -> "programowanie"
     text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
-    # łamanie linii w PDF to tylko układ strony, nie koniec zdania
     return " ".join(text.split())
 
 def split_text(text, chunk_size=1000, overlap=200):
@@ -36,7 +34,6 @@ def split_text(text, chunk_size=1000, overlap=200):
     while start < len(text):
         end = min(start + chunk_size, len(text))
         if end < len(text):
-            # tniemy na końcu akapitu, linii, zdania albo słowa, a nie w środku wyrazu
             for separator in ("\n\n", "\n", ". ", " "):
                 cut = text.rfind(separator, start + chunk_size // 2, end)
                 if cut != -1:
@@ -47,7 +44,6 @@ def split_text(text, chunk_size=1000, overlap=200):
             chunks.append(chunk)
         if end >= len(text):
             break
-        # następny kawałek zachodzi na poprzedni i zaczyna się od całego słowa
         space = text.find(" ", end - overlap, end)
         start = space + 1 if space != -1 else end - overlap
     return chunks
@@ -55,7 +51,6 @@ def split_text(text, chunk_size=1000, overlap=200):
 def get_chunks(file, file_id):
     chunks = []
     for i, page in enumerate(file):
-        # bloki to w przybliżeniu akapity, typ 0 oznacza tekst
         blocks = [clean_pdf_text(b[4]) for b in page.get_text("blocks") if b[6] == 0]
         text = "\n\n".join(b for b in blocks if b)
         for chunk in split_text(text):
@@ -68,7 +63,6 @@ def get_file_text(url):
     try:
         return r.content.decode("utf-8-sig")
     except UnicodeDecodeError:
-        # starsze pliki z Windowsa z polskimi znakami
         return r.content.decode("cp1250", errors="replace")
 
 def chunks_to_points(chunks, file_id):
@@ -78,7 +72,6 @@ def chunks_to_points(chunks, file_id):
     vectors = model.embed(docs, batch_size=8)
     return [
         PointStruct(
-            # to samo id przy ponownym dodaniu pliku, więc nie powstają duplikaty
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{file_id}:{n}")),
             vector=vector.tolist(),
             payload=chunk
@@ -108,7 +101,6 @@ def file_embedding_image(url,id,content_type):
     vector = list(model.embed([doc]))[0]
     points =[]
     
-    # zdjęcie to jeden punkt, więc ma to samo id co plik w backendzie
     payload = {"text":text,"page":0,"source":id}
     points.append(PointStruct(
         id=id,
